@@ -173,7 +173,8 @@ namespace Chihou
                         }
                         if (d < 0.5f)
                         {
-                            acc = Over(acc, l.Fill, Mathf.Clamp01(0.5f - d));
+                            Color fill = l.Outline ? Lit(l, x, y, d) : l.Fill;
+                            acc = Over(acc, fill, Mathf.Clamp01(0.5f - d));
                         }
                     }
                     px[ty * res + tx] = acc;
@@ -182,6 +183,39 @@ namespace Chihou
             t.SetPixels32(px);
             t.Apply();
             return Sprite.Create(t, new Rect(0, 0, res, res), new Vector2(0.5f, 0f), 100f);
+        }
+
+        /// <summary>
+        /// 形にふくらみがあるとみなして陰影をつける。光は右上（背景の太陽の方向）から当て、
+        /// 反対側のふちに弱い照り返し、明るい面に小さなツヤを入れる。
+        /// </summary>
+        static Color Lit(Layer l, float x, float y, float d)
+        {
+            float gx = l.F(x + 1f, y) - l.F(x - 1f, y);
+            float gy = l.F(x, y + 1f) - l.F(x, y - 1f);
+            float gl = Mathf.Sqrt(gx * gx + gy * gy) + 0.0001f;
+            gx /= gl;
+            gy /= gl;
+            float t = Mathf.Clamp01(-d / 22f);
+            float bulge = Mathf.Sqrt(1f - (1f - t) * (1f - t));
+            float nx = gx * (1f - bulge);
+            float ny = gy * (1f - bulge);
+            float nz = bulge;
+            float nl = Mathf.Sqrt(nx * nx + ny * ny + nz * nz) + 0.0001f;
+            nx /= nl;
+            ny /= nl;
+            nz /= nl;
+            const float lx = 0.45f, ly = -0.55f, lz = 0.7f;    // 右上手前からの光（y は下向きが+）
+            float diff = Mathf.Max(0f, nx * lx + ny * ly + nz * lz);
+            float rim = Mathf.Pow(1f - nz, 3f) * Mathf.Max(0f, -nx * 0.8f + ny * 0.2f);
+            float spec = Mathf.Pow(diff, 28f) * 0.3f;
+            float k = 0.5f + 0.62f * diff;
+            Color f = l.Fill;
+            return new Color(
+                Mathf.Clamp01(f.r * k + rim * 0.3f + spec),
+                Mathf.Clamp01(f.g * k + rim * 0.32f + spec),
+                Mathf.Clamp01(f.b * k + rim * 0.4f + spec),
+                f.a);
         }
 
         static Color Shade(Color c, float k)
