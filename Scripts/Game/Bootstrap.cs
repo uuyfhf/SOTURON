@@ -14,6 +14,7 @@ namespace Chihou
             UIKit.Reset();
             SpriteBank.Reset();
             AudioKit.Reset();
+            Painter.Reset();
 
             if (Object.FindAnyObjectByType<GameManager>() != null) return;
 
