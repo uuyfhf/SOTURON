@@ -40,7 +40,7 @@ namespace Chihou
         // ---- 画面の部品 ----
         Canvas canvas;
         RectTransform stage, world, hud, screens, effectLayer;
-        Image flashImg;
+        Image flashImg, sunWash;
         Backdrop backdrop;
         MoteField motes;
         Effects fx;
@@ -133,8 +133,8 @@ namespace Chihou
             enemyAura.raycastTarget = false;
             enemyAura.color = new Color(1f, 1f, 1f, 0f);
 
-            enemyShadow = UIKit.Img(world, "EnemyShadow", UIKit.Glow, new Color(0f, 0f, 0f, 0.3f));
-            heroShadow = UIKit.Img(world, "HeroShadow", UIKit.Glow, new Color(0f, 0f, 0f, 0.3f));
+            enemyShadow = UIKit.Img(world, "EnemyShadow", Painter.ShadowBlob, new Color(0f, 0f, 0f, 0.42f));
+            heroShadow = UIKit.Img(world, "HeroShadow", Painter.ShadowBlob, new Color(0f, 0f, 0f, 0.42f));
 
             enemyImg = UIKit.Img(world, "Enemy", null, Color.white);
             enemyImg.preserveAspect = true;
@@ -147,6 +147,12 @@ namespace Chihou
 
             effectLayer = UIKit.Obj(world, "EffectLayer");
             UIKit.Stretch(effectLayer);
+
+            // --- 画面の仕上げ（太陽の光のにじみと、四隅をほんのり暗くするビネット） ---
+            sunWash = UIKit.Img(stage, "SunWash", UIKit.Glow, new Color(1f, 0.93f, 0.76f, 0.16f));
+            UIKit.Center(sunWash.rectTransform, 1020f, 120f, 1600f, 1150f);
+            Image vignette = UIKit.Img(stage, "Vignette", Painter.Vignette, new Color(0.03f, 0.02f, 0.06f, 0.6f));
+            UIKit.Stretch(vignette.rectTransform);
 
             // --- HUD ---
             hud = UIKit.Obj(stage, "Hud");
@@ -169,21 +175,22 @@ namespace Chihou
 
         Image[] MakePlatform(string name, float cx, float cy, float w, float h)
         {
+            // 足場＝踏み固められた地面。まわりの影 → 質感のある地面 → 光の当たり
             Image[] p = new Image[3];
-            p[0] = UIKit.Img(world, name + "Rim", UIKit.Circle, Color.gray);
-            UIKit.Center(p[0].rectTransform, cx, cy + 12f, w, h);
-            p[1] = UIKit.Img(world, name + "Top", UIKit.Circle, Color.gray);
+            p[0] = UIKit.Img(world, name + "Rim", Painter.ShadowBlob, Color.black);
+            UIKit.Center(p[0].rectTransform, cx, cy + 10f, w * 1.1f, h * 1.15f);
+            p[1] = UIKit.Img(world, name + "Top", Painter.Disc, Color.gray);
             UIKit.Center(p[1].rectTransform, cx, cy, w, h);
-            p[2] = UIKit.Img(world, name + "Inner", UIKit.Circle, Color.gray);
-            UIKit.Center(p[2].rectTransform, cx, cy - 1f, w * 0.8f, h * 0.72f);
+            p[2] = UIKit.Img(world, name + "Inner", UIKit.Glow, Color.white);
+            UIKit.Center(p[2].rectTransform, cx + w * 0.08f, cy - h * 0.08f, w * 0.75f, h * 0.6f);
             return p;
         }
 
         static void ColorPlatform(Image[] p, Color top)
         {
-            p[0].color = Color.Lerp(top, Color.black, 0.38f);
+            p[0].color = new Color(0f, 0f, 0f, 0.3f);
             p[1].color = top;
-            p[2].color = Color.Lerp(top, Color.white, 0.18f);
+            p[2].color = UIKit.WithAlpha(Color.Lerp(top, new Color(1f, 0.95f, 0.8f, 1f), 0.6f), 0.22f);
         }
 
         void RefreshPlatforms()
@@ -192,6 +199,7 @@ namespace Chihou
             if (top.a < 0.5f) top = new Color(0.5f, 0.7f, 0.4f, 1f);
             ColorPlatform(enemyPlat, top);
             ColorPlatform(heroPlat, top);
+            if (sunWash != null && backdrop.SunWash.a > 0f) sunWash.color = backdrop.SunWash;
         }
 
         void BuildHud()
@@ -275,7 +283,7 @@ namespace Chihou
             ec.a = enemyAlpha * (enemyTint > 0.02f && Mathf.Sin(time * 70f) > 0f ? 0.55f : 1f);
             enemyImg.color = ec;
             UIKit.Center(enemyShadow.rectTransform, EnemyX + enemyOff.x, EnemyFeet - 4f, EnemySize * 0.72f, 30f);
-            enemyShadow.color = new Color(0f, 0f, 0f, 0.3f * enemyAlpha);
+            enemyShadow.color = new Color(0f, 0f, 0f, 0.42f * enemyAlpha);
 
             Color ac;
             float asz;
@@ -306,7 +314,7 @@ namespace Chihou
             hc.a = heroAlpha * (heroTint > 0.02f && Mathf.Sin(time * 70f) > 0f ? 0.55f : 1f);
             heroImg.color = hc;
             UIKit.Center(heroShadow.rectTransform, HeroX + heroOff.x, HeroFeet - 10f, HeroSize * 0.7f, 36f);
-            heroShadow.color = new Color(0f, 0f, 0f, 0.3f * heroAlpha);
+            heroShadow.color = new Color(0f, 0f, 0f, 0.42f * heroAlpha);
 
             // ---- HPバー（なめらかに動かす） ----
             eHpDisp = Mathf.MoveTowards(eHpDisp, eHpTarget, Mathf.Max(20f, eMax * 0.9f) * dt);
