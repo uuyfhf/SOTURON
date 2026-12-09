@@ -15,7 +15,7 @@ namespace Chihou
             SpriteBank.Reset();
             AudioKit.Reset();
 
-            if (Object.FindFirstObjectByType<GameManager>() != null) return;
+            if (Object.FindAnyObjectByType<GameManager>() != null) return;
 
             // カメラがないシーンでも真っ黒な背景が出るようにしておく
             if (Camera.allCamerasCount == 0)
