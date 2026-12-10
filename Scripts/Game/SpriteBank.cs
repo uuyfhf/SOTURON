@@ -11,6 +11,10 @@ namespace Chihou
     {
         static readonly Dictionary<string, Sprite> cache = new Dictionary<string, Sprite>();
 
+        // ドット絵にしたときの横幅（ドット数）。画面での大きさ ÷ PixelArt.Scale にすると、背景とドットの粗さがそろう。
+        const int HeroDots = 330 / PixelArt.Scale;
+        const int MonsterDots = 320 / PixelArt.Scale;
+
         public static void Reset() { cache.Clear(); }
 
         /// <summary>モンスターの絵。画像がなければ仮の絵。</summary>
@@ -26,6 +30,7 @@ namespace Chihou
                 s = LoadSprite("Monsters/" + candidates[i]);
             }
             if (s == null) s = PlaceholderArt.MakeMonster(m);
+            s = PixelArt.Character(s, MonsterDots);
             cache[key] = s;
             return s;
         }
@@ -42,6 +47,7 @@ namespace Chihou
             s = LoadSprite("Characters/hero_back");
             if (s == null) s = LoadSprite("Characters/hero");
             if (s == null) s = PlaceholderArt.MakeHeroBack();
+            s = PixelArt.Character(s, HeroDots);
             cache[key] = s;
             return s;
         }
@@ -54,6 +60,7 @@ namespace Chihou
             if (cache.TryGetValue(key, out s) && s != null) return s;
             s = LoadSprite("Characters/hero");
             if (s == null) s = PlaceholderArt.MakeHero();
+            s = PixelArt.Character(s, HeroDots);
             cache[key] = s;
             return s;
         }

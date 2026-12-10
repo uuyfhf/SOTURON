@@ -39,6 +39,9 @@ namespace Chihou
 
         // ---- 画面の部品 ----
         Canvas canvas;
+        const int PixelLayer = 31;          // ドット絵の世界だけを映すカメラ用のレイヤー
+        Camera pixelCam;
+        RenderTexture pixelRT;
         RectTransform stage, world, hud, screens, effectLayer;
         Image flashImg, sunWash;
         Backdrop backdrop;
@@ -93,6 +96,57 @@ namespace Chihou
             StartCoroutine(Main());
         }
 
+        /// <summary>
+        /// 小さな絵（W/Scale × H/Scale）に描くための専用カメラとキャンバスを作る。
+        /// 返すのは 1280×720 の座標で置ける入れ物（中身は 1/Scale に縮んで描かれる）。
+        /// </summary>
+        RectTransform BuildPixelLayer(Transform parent)
+        {
+            int pw = (int)W / PixelArt.Scale, ph = (int)H / PixelArt.Scale;
+            pixelRT = new RenderTexture(pw, ph, 0, RenderTextureFormat.ARGB32);
+            pixelRT.filterMode = FilterMode.Point;
+            pixelRT.name = "PixelWorld";
+            pixelRT.Create();
+
+            GameObject camGo = new GameObject("PixelCamera");
+            camGo.transform.SetParent(transform, false);
+            camGo.transform.position = new Vector3(0f, -10000f, 0f);   // ほかのものが映りこまない場所
+            pixelCam = camGo.AddComponent<Camera>();
+            pixelCam.clearFlags = CameraClearFlags.SolidColor;
+            pixelCam.backgroundColor = Color.black;
+            pixelCam.orthographic = true;
+            pixelCam.cullingMask = 1 << PixelLayer;
+            pixelCam.depth = -100f;
+            pixelCam.targetTexture = pixelRT;
+            pixelCam.allowMSAA = false;
+            pixelCam.allowHDR = false;
+
+            GameObject cgo = new GameObject("PixelCanvas", typeof(RectTransform));
+            cgo.layer = PixelLayer;
+            cgo.transform.SetParent(transform, false);
+            Canvas c = cgo.AddComponent<Canvas>();
+            c.renderMode = RenderMode.ScreenSpaceCamera;
+            c.worldCamera = pixelCam;
+            c.planeDistance = 1f;
+            c.pixelPerfect = false;
+            CanvasScaler cs = cgo.AddComponent<CanvasScaler>();
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            cs.scaleFactor = 1f / PixelArt.Scale;
+
+            RectTransform root = UIKit.Obj(cgo.transform, "PixelRoot");
+            root.anchorMin = new Vector2(0.5f, 0.5f);
+            root.anchorMax = new Vector2(0.5f, 0.5f);
+            root.pivot = new Vector2(0.5f, 0.5f);
+            root.sizeDelta = new Vector2(W, H);
+            root.anchoredPosition = Vector2.zero;
+            return root;
+        }
+
+        void OnDestroy()
+        {
+            if (pixelRT != null) pixelRT.Release();
+        }
+
         void BuildStage()
         {
             UIKit.Init();
@@ -118,8 +172,17 @@ namespace Chihou
             stage.anchoredPosition = Vector2.zero;
             stage.gameObject.AddComponent<RectMask2D>();
 
+            // --- ドット絵の世界 ---
+            // 背景・足場・キャラ・演出は、画面の 1/PixelArt.Scale の大きさの絵（RenderTexture）に描き、
+            // それをくっきり（Point）拡大して表示する。全部が同じドットの粗さになる。HUD や文字はふつうに描く。
+            RectTransform pixelRoot = BuildPixelLayer(croot);
+            RawImage pixelView = UIKit.Obj(stage, "PixelView").gameObject.AddComponent<RawImage>();
+            pixelView.texture = pixelRT;
+            pixelView.raycastTarget = false;
+            UIKit.Stretch(pixelView.rectTransform);
+
             // --- 世界（ゆれる部分） ---
-            world = UIKit.TL(UIKit.Obj(stage, "World"), 0f, 0f, W, H);
+            world = UIKit.TL(UIKit.Obj(pixelRoot, "World"), 0f, 0f, W, H);
             backdrop = new Backdrop(world);
             motes = new MoteField(world, 28);
 
@@ -149,9 +212,9 @@ namespace Chihou
             UIKit.Stretch(effectLayer);
 
             // --- 画面の仕上げ（太陽の光のにじみと、四隅をほんのり暗くするビネット） ---
-            sunWash = UIKit.Img(stage, "SunWash", UIKit.Glow, new Color(1f, 0.93f, 0.76f, 0.16f));
+            sunWash = UIKit.Img(pixelRoot, "SunWash", UIKit.Glow, new Color(1f, 0.93f, 0.76f, 0.16f));
             UIKit.Center(sunWash.rectTransform, 1020f, 120f, 1600f, 1150f);
-            Image vignette = UIKit.Img(stage, "Vignette", Painter.Vignette, new Color(0.03f, 0.02f, 0.06f, 0.6f));
+            Image vignette = UIKit.Img(pixelRoot, "Vignette", Painter.Vignette, new Color(0.03f, 0.02f, 0.06f, 0.6f));
             UIKit.Stretch(vignette.rectTransform);
 
             // --- HUD ---

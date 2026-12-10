@@ -91,11 +91,12 @@ namespace Chihou
 
         static Sprite Make(string key, int w, int h, Color32[] px)
         {
-            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            // ドット絵の世界では 1/4 に縮めて描くので、ミップマップを作っておく（縮めたときのちらつき防止）
+            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, true);
             t.wrapMode = TextureWrapMode.Clamp;
             t.filterMode = FilterMode.Bilinear;
             t.SetPixels32(px);
-            t.Apply(false, true);
+            t.Apply(true, true);
             Sprite s = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             cache[key] = s;
             return s;
